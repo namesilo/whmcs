@@ -63,6 +63,7 @@ function namesilo_getConfigArray()
 /*****************************************/
 define('LIVE_API_SERVER', 'https://www.namesilo.com');
 define('TEST_API_SERVER', 'https://sandbox.namesilo.com');
+define('NAMESILO_COUNTRY_CODE_COTE_DIVOIRE', 'CI');
 
 /*****************************************/
 /* Transaction Processor                 */
@@ -649,6 +650,31 @@ function namesilo__whoisPrivacySupported($tld)
     return true;
 }
 
+/**
+ * Normalize phone to +CC.NSN for NameSilo API.
+ */
+function namesilo__normalizePhone($ph, $country = "")
+{
+    $ph = trim((string)$ph);
+
+    // Currently handled only for Côte d'Ivoire (CI, +225):
+    if (strtoupper(trim((string)$country)) !== NAMESILO_COUNTRY_CODE_COTE_DIVOIRE) {
+        return $ph;
+    }
+
+    // Since 2021 the leading 0 is part of the 10-digit NSN
+    // (mobile 01/05/07). WHMCS may emit without the leading 0,
+    // e.g. +225.7... (9 digits after dot) by stripping that 0.
+
+    // Broken CI mobile 01.../05.../07... from WHMCS:
+    // +225. then 1|5|7 + 8 digits: restore missing leading 0
+    if (preg_match("/^\+225\.([157]\d{8})$/", $ph, $m)) {
+        return "+225.0" . $m[1];
+    }
+
+    return $ph;
+}
+
 /*****************************************/
 /* Remove all DNS records                */
 /*****************************************/
@@ -947,7 +973,7 @@ function namesilo_RegisterDomain($params)
     $RegistrantPostalCode = urlencode($params["postcode"]);
     $RegistrantCountry = urlencode($params["country"]);
     $RegistrantEmailAddress = urlencode($params["email"]);
-    $RegistrantPhone = urlencode($params["fullphonenumber"]);
+    $RegistrantPhone = urlencode(namesilo__normalizePhone($params["fullphonenumber"], $params["country"]));
 
     if (($params["idprotection"] || $params['Default_Privacy'] == "on") && namesilo__whoisPrivacySupported($tld)) {
         $private = "1";
@@ -1122,7 +1148,7 @@ function namesilo_TransferDomain($params)
     $RegistrantPostalCode = urlencode($params["postcode"]);
     $RegistrantCountry = urlencode($params["country"]);
     $RegistrantEmailAddress = urlencode($params["email"]);
-    $RegistrantPhone = urlencode($params["fullphonenumber"]);
+    $RegistrantPhone = urlencode(namesilo__normalizePhone($params["fullphonenumber"], $params["country"]));
 
     if (($params["idprotection"] || $params['Default_Privacy'] == "on") && namesilo__whoisPrivacySupported($tld)) {
         $private = "1";
@@ -1353,7 +1379,7 @@ function namesilo_SaveContactDetails($params)
     $e_reg_zip = trim(urlencode(@$params["contactdetails"]["Registrant"]["Postcode"] ? $params["contactdetails"]["Registrant"]["Postcode"] : $params["contactdetails"]["Registrant"]["Postal Code"]));
     $e_reg_country = trim(urlencode($params["contactdetails"]["Registrant"]["Country"]));
     $e_reg_email = trim(urlencode($params["contactdetails"]["Registrant"]["Email"]));
-    $e_reg_phone = trim(urlencode($params["contactdetails"]["Registrant"]["Phone"]));
+    $e_reg_phone = trim(urlencode(namesilo__normalizePhone($params["contactdetails"]["Registrant"]["Phone"], $params["contactdetails"]["Registrant"]["Country"])));
     $e_reg_fax = trim(urlencode($params["contactdetails"]["Registrant"]["Fax"]));
 
     $md5_e_reg = md5($e_reg_firstname . $e_reg_lastname . $e_reg_company . $e_reg_address . $e_reg_address2 . $e_reg_city . $e_reg_state . $e_reg_zip . $e_reg_country . $e_reg_email . $e_reg_phone . $e_reg_fax);
@@ -1400,7 +1426,7 @@ function namesilo_SaveContactDetails($params)
     $e_admin_zip = trim(urlencode(@$params["contactdetails"]["Admin"]["Postcode"] ? $params["contactdetails"]["Admin"]["Postcode"] : $params["contactdetails"]["Admin"]["Postal Code"]));
     $e_admin_country = trim(urlencode($params["contactdetails"]["Admin"]["Country"]));
     $e_admin_email = trim(urlencode($params["contactdetails"]["Admin"]["Email"]));
-    $e_admin_phone = trim(urlencode($params["contactdetails"]["Admin"]["Phone"]));
+    $e_admin_phone = trim(urlencode(namesilo__normalizePhone($params["contactdetails"]["Admin"]["Phone"], $params["contactdetails"]["Admin"]["Country"])));
     $e_admin_fax = trim(urlencode($params["contactdetails"]["Admin"]["Fax"]));
 
     $md5_e_admin = md5($e_admin_firstname . $e_admin_lastname . $e_admin_company . $e_admin_address . $e_admin_address2 . $e_admin_city . $e_admin_state . $e_admin_zip . $e_admin_country . $e_admin_email . $e_admin_phone . $e_admin_fax);
@@ -1449,7 +1475,7 @@ function namesilo_SaveContactDetails($params)
     $e_tech_zip = trim(urlencode(@$params["contactdetails"]["Tech"]["Postcode"] ? $params["contactdetails"]["Tech"]["Postcode"] : $params["contactdetails"]["Tech"]["Postal Code"]));
     $e_tech_country = trim(urlencode($params["contactdetails"]["Tech"]["Country"]));
     $e_tech_email = trim(urlencode($params["contactdetails"]["Tech"]["Email"]));
-    $e_tech_phone = trim(urlencode($params["contactdetails"]["Tech"]["Phone"]));
+    $e_tech_phone = trim(urlencode(namesilo__normalizePhone($params["contactdetails"]["Tech"]["Phone"], $params["contactdetails"]["Tech"]["Country"])));
     $e_tech_fax = trim(urlencode($params["contactdetails"]["Tech"]["Fax"]));
 
     $md5_e_tech = md5($e_tech_firstname . $e_tech_lastname . $e_tech_company . $e_tech_address . $e_tech_address2 . $e_tech_city . $e_tech_state . $e_tech_zip . $e_tech_country . $e_tech_email . $e_tech_phone . $e_tech_fax);
